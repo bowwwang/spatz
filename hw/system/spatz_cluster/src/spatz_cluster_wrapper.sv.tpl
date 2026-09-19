@@ -45,7 +45,7 @@ package ${cfg['pkg_name']};
   localparam int unsigned SpatzAxiIdTBWidth = SpatzAxiIdOutWidth + 1;
 
   // FIXED AxiIdOutWidth
-  localparam int unsigned IwcAxiIdOutWidth = 6;
+  localparam int unsigned IwcAxiIdOutWidth = 8;
 
   // AXI User Width
   localparam int unsigned SpatzAxiUserWidth = ${cfg['user_width']};

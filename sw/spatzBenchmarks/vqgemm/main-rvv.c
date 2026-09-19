@@ -72,6 +72,10 @@ int main() {
       vqgemm_rvv_d8(vq_c, vq_a, vq_cb0, vq_cb1, (const uint8_t *)vq_idx0,
                     (const uint8_t *)vq_idx1, vq_scales, vq_wrow, vq_l.M,
                     vq_l.N, vq_l.K);
+    } else if (vq_l.CB_D == 12) {
+      vqgemm_rvv_d12(vq_c, vq_a, vq_cb0, vq_cb1, (const uint16_t *)vq_idx0,
+                     (const uint16_t *)vq_idx1, vq_scales, vq_wrow, vq_l.M,
+                     vq_l.N, vq_l.K);
     } else {
       vqgemm_rvv_d16(vq_c, vq_a, vq_cb0, vq_cb1, (const uint16_t *)vq_idx0,
                      (const uint16_t *)vq_idx1, vq_scales, vq_wrow, vq_l.M,

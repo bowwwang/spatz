@@ -234,9 +234,17 @@ package spatz_pkg;
     logic vm;
     logic is_load;
     vew_e ew;
-    // VLXBLK: log2 of the block length in elements (block length is
-    // constrained to a power of two; normalized in the controller)
+    // VLXBLK: log2 of the block length in elements (power-of-two block-number
+    // mode; normalized in the controller).
     logic [3:0] blk_log2;
+    // VLXBLK non-power-of-two support: blk_len is the LOGICAL block length in
+    // elements (1..512). byteoff selects byte-offset index mode: the index is
+    // an explicit byte offset (added directly to rs1, no scaling) and the VLSU
+    // maps the contiguous destination to (block, offset) with running counters
+    // instead of a shift, so any blk_len works. byteoff==0 is the original
+    // power-of-two block-number mode (uses blk_log2).
+    logic [9:0] blk_len;
+    logic       byteoff;
   } op_mem_t;
 
   typedef struct packed {

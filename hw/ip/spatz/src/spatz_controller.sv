@@ -92,9 +92,15 @@ module spatz_controller
   `FF(tilen_q, tilen_d, '0)
   `FF(tilek_q, tilek_d, '0)
 
-  // VLXBLK block-length state (log2, power-of-two block lengths only)
+  // VLXBLK block-length state. blk_log2 = floor(log2 L) for power-of-two
+  // block-number mode; blk_len = logical block length L (elements) and byteoff =
+  // byte-offset index mode, for non-power-of-two support (see op_mem_t).
   logic [3:0] blk_log2_d, blk_log2_q;
-  `FF(blk_log2_q, blk_log2_d, 4'd3)  // reset block length: 8 elements
+  logic [9:0] blk_len_d, blk_len_q;
+  logic       byteoff_d, byteoff_q;
+  `FF(blk_log2_q, blk_log2_d, 4'd3)   // reset block length: 8 elements
+  `FF(blk_len_q, blk_len_d, 10'd8)
+  `FF(byteoff_q, byteoff_d, 1'b0)
 
   always_comb begin : proc_vcsr
     automatic logic [$clog2(MAXVL):0] vlmax = 0;
@@ -107,6 +113,8 @@ module spatz_controller
     tilen_d  = tilen_q;
     tilek_d  = tilek_q;
     blk_log2_d = blk_log2_q;
+    blk_len_d  = blk_len_q;
+    byteoff_d  = byteoff_q;
 
     if (spatz_req_valid) begin
       // Reset vstart to zero if we have a new non CSR operation
@@ -171,11 +179,15 @@ module spatz_controller
       end
 
       if (spatz_req.op == VSETBLKLEN) begin
-        // The block length must be a power of two; normalize to
-        // floor(log2(rs1)) so the VLSU address path stays shift/mask only
-        // (rs1 == 0 behaves as block length 1).
+        // rs1 encoding: [15:0] = logical block length L (elements, 1..512);
+        // [31] = byte-offset index mode. In byte-offset mode L may be any value
+        // and the VLSU uses running counters (no shift/mask needed). In the
+        // default power-of-two block-number mode, L is a power of two and
+        // blk_log2 = floor(log2 L) keeps the address path shift/mask.
+        byteoff_d = spatz_req.rs1[31];
+        blk_len_d = spatz_req.rs1[9:0];
         blk_log2_d = '0;
-        for (int unsigned b = 0; b < $bits(vlen_t); b++)
+        for (int unsigned b = 0; b < 10; b++)
           if (spatz_req.rs1[b])
             blk_log2_d = 4'(b);
       end
@@ -478,8 +490,11 @@ module spatz_controller
             spatz_req.tile_N = tilen_q;
             spatz_req.tile_K = tilek_q;
           end
-          if (spatz_req.op == VLXBLK || spatz_req.op == VSXBLK)
+          if (spatz_req.op == VLXBLK || spatz_req.op == VSXBLK) begin
             spatz_req.op_mem.blk_log2 = blk_log2_q;
+            spatz_req.op_mem.blk_len  = blk_len_q;
+            spatz_req.op_mem.byteoff  = byteoff_q;
+          end
         end
 
         SLD: begin

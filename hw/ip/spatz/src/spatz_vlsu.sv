@@ -559,6 +559,10 @@ module spatz_vlsu
     vlen_t       blk_elem_off;
     vlen_t       blk_idx_gbyte;
     logic [31:0] blk_index_value;
+    // A non-power-of-two block length uses the functional /,% + multiply
+    // reference; a power-of-two length keeps the shift/mask fast path.
+    logic        blk_len_pow2;
+    assign blk_len_pow2 = (mem_spatz_req.op_mem.blk_len & (mem_spatz_req.op_mem.blk_len - 10'd1)) == '0;
 
     always_comb begin : gen_blk_idx
       blk_log2      = '0;
@@ -568,12 +572,30 @@ module spatz_vlsu
       blk_elem_off  = '0;
       if (mem_is_indexed_blk) begin
         blk_log2 = mem_spatz_req.op_mem.blk_log2;
-        // Global byte position of this port's current data beat
+        // Global byte position of this port's current (contiguous, packed)
+        // destination data beat.
         data_byte_idx = {mem_counter_q[port][$bits(vlen_t)-1:MAXEW] << $clog2(NrMemPorts),
                          mem_counter_q[port][int'(MAXEW)-1:0]} + (port << MAXEW);
         data_elem_idx = data_byte_idx >> mem_spatz_req.vtype.vsew;
-        blk_idx       = data_elem_idx >> blk_log2;
-        blk_elem_off  = data_elem_idx & ((vlen_t'(1) << blk_log2) - 1);
+        if (mem_spatz_req.op_mem.byteoff) begin
+          // Byte-offset (arbitrary block length) mode: map the packed
+          // destination element to its (block, in-block offset). NOTE: `/`
+          // and `%` here are the FUNCTIONAL reference for the first cut; they
+          // are to be replaced by per-port running counters (increment +
+          // bounded compare-subtract, no divide) for synthesis. The commit
+          // datapath is unchanged either way.
+          blk_idx      = data_elem_idx / vlen_t'(mem_spatz_req.op_mem.blk_len);
+          blk_elem_off = data_elem_idx % vlen_t'(mem_spatz_req.op_mem.blk_len);
+        end else if (blk_len_pow2) begin
+          blk_idx      = data_elem_idx >> blk_log2;
+          blk_elem_off = data_elem_idx & ((vlen_t'(1) << blk_log2) - 1);
+        end else begin
+          // Block-number mode, non-power-of-two length: functional /,%
+          // reference (per-port running counter is the synthesizable
+          // substitute, see the sensitivity-tree VLSU).
+          blk_idx      = data_elem_idx / vlen_t'(mem_spatz_req.op_mem.blk_len);
+          blk_elem_off = data_elem_idx % vlen_t'(mem_spatz_req.op_mem.blk_len);
+        end
       end
     end
 
@@ -597,8 +619,20 @@ module spatz_vlsu
           EW_16: blk_index_value = {16'b0, vrf_rdata_i[1][8 * blk_word_index +: 16]};
           default: blk_index_value = vrf_rdata_i[1][8 * blk_word_index +: 32];
         endcase
-        offset = (blk_index_value << (blk_log2 + mem_spatz_req.vtype.vsew))
-               + (blk_elem_off << mem_spatz_req.vtype.vsew);
+        if (mem_spatz_req.op_mem.byteoff)
+          // Byte-offset mode: the index is already the block's byte offset; add
+          // it directly (no block-size scaling), plus the in-block element
+          // offset.
+          offset = blk_index_value + (blk_elem_off << mem_spatz_req.vtype.vsew);
+        else if (blk_len_pow2)
+          // Block-number mode: scale the index by the power-of-two block size.
+          offset = (blk_index_value << (blk_log2 + mem_spatz_req.vtype.vsew))
+                 + (blk_elem_off << mem_spatz_req.vtype.vsew);
+        else
+          // Block-number mode, non-power-of-two length: multiply the block
+          // number by the block length (elements), then scale to bytes.
+          offset = ((blk_index_value * mem_spatz_req.op_mem.blk_len) << mem_spatz_req.vtype.vsew)
+                 + (blk_elem_off << mem_spatz_req.vtype.vsew);
       end else
       if (mem_is_indexed) begin
         // What is the relationship between data and index width?

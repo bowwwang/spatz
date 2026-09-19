@@ -32,7 +32,7 @@ package spatz_pkg;
   // Maximum size of a single vector element in bytes
   localparam int unsigned ELENB  = ELEN / 8;
   // Number of bits in a vector register
-  localparam int unsigned VLEN   = 1024;
+  localparam int unsigned VLEN   = 512;
   // Number of bytes in a vector register
   localparam int unsigned VLENB  = VLEN / 8;
   // Maximum vector length in elements
@@ -211,9 +211,16 @@ package spatz_pkg;
     logic vm;
     logic is_load;
     vew_e ew;
-    // VLXBLK: log2 of the block length in elements (block length is
-    // constrained to a power of two; normalized in the controller)
+    // VLXBLK: log2 of the block length in elements (power-of-two block-number
+    // mode; normalized in the controller).
     logic [3:0] blk_log2;
+    // VLXBLK non-power-of-two support (kept in sync with spatz_pkg.sv.tpl;
+    // clustergen regeneration is currently unavailable - no hjson module).
+    // blk_len = logical block length in elements (1..512); byteoff = byte-offset
+    // index mode (index added directly to rs1, VLSU maps destination to
+    // (block, offset) with running counters, any blk_len works).
+    logic [9:0] blk_len;
+    logic       byteoff;
   } op_mem_t;
 
   typedef struct packed {

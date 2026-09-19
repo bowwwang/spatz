@@ -33,30 +33,24 @@ void scatter_vsxblk(uint32_t *dst, const uint32_t *src, const uint16_t *slot,
   // prologue: chunk 0 -> A
   asm volatile("vsetvli zero, %0, e16, m1, ta, ma" ::"r"(chunk));
   asm volatile("vle16.v v2, (%0)" ::"r"(si) : "memory");
+  asm volatile("vle16.v v3, (%0)" ::"r"(si + chunk) : "memory");
   asm volatile("vsetvli zero, %0, e32, m8, ta, ma" ::"r"(pay_el));
   asm volatile("vle32.v v8, (%0)" ::"r"(pi) : "memory");
+  asm volatile("vle32.v v16, (%0)" ::"r"(pi + pay_el) : "memory");
 
-  for (unsigned int r = 0; r < n; r += 2 * chunk) {
-    // ---- load chunk B (records r+64 .. r+127) ----
-    asm volatile("vsetvli zero, %0, e16, m1, ta, ma" ::"r"(chunk));
-    asm volatile("vle16.v v3, (%0)" ::"r"(si + chunk) : "memory");
-    asm volatile("vsetvli zero, %0, e32, m8, ta, ma" ::"r"(pay_el));
-    asm volatile("vle32.v v16, (%0)" ::"r"(pi + pay_el) : "memory");
+  for (unsigned int r = 1; r < n; r += 2 * chunk) {
 
-    // ---- scatter chunk A (records r .. r+63) ----
     asm volatile("vlxblkei16.v v8, (%0), v2" ::"r"(dst) : "memory");
-
-    // ---- load chunk A (records r+128 .. r+191), if any ----
-    if (r + 2 * chunk < n) {
-      asm volatile("vsetvli zero, %0, e16, m1, ta, ma" ::"r"(chunk));
-      asm volatile("vle16.v v2, (%0)" ::"r"(si + 2 * chunk) : "memory");
-      asm volatile("vsetvli zero, %0, e32, m8, ta, ma" ::"r"(pay_el));
-      asm volatile("vle32.v v8, (%0)" ::"r"(pi + 2 * pay_el) : "memory");
-    }
-
-    // ---- scatter chunk B (records r+64 .. r+127) ----
+    asm volatile("vsetvli zero, %0, e16, m1, ta, ma" ::"r"(chunk));
+    asm volatile("vle16.v v2, (%0)" ::"r"(si + 2 * chunk) : "memory");
     asm volatile("vsetvli zero, %0, e32, m8, ta, ma" ::"r"(pay_el));
+    asm volatile("vle32.v v8, (%0)" ::"r"(pi + 2 * pay_el) : "memory");
+
     asm volatile("vlxblkei16.v v16, (%0), v3" ::"r"(dst) : "memory");
+    asm volatile("vsetvli zero, %0, e16, m1, ta, ma" ::"r"(chunk));
+    asm volatile("vle16.v v3, (%0)" ::"r"(si + 3* chunk) : "memory");
+    asm volatile("vsetvli zero, %0, e32, m8, ta, ma" ::"r"(pay_el));
+    asm volatile("vle32.v v16, (%0)" ::"r"(pi + 3 * pay_el) : "memory");
 
     si += 2 * chunk;
     pi += 2 * pay_el;

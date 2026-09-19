@@ -33,4 +33,12 @@ void vqgemm_rvv_d16(__fp16 *c, const __fp16 *a, const __fp16 *cb0,
                     const unsigned int M, const unsigned int N,
                     const unsigned int K);
 
+// 12-element entries (VPTQ v=12, u16 indices): 24-B decode blocks; stores
+// padded to 32 B like the d8 path (a 24-B store underfills the cache ports).
+void vqgemm_rvv_d12(__fp16 *c, const __fp16 *a, const __fp16 *cb0,
+                    const __fp16 *cb1, const uint16_t *idx0,
+                    const uint16_t *idx1, const __fp16 *scales, __fp16 *wrow,
+                    const unsigned int M, const unsigned int N,
+                    const unsigned int K);
+
 #endif

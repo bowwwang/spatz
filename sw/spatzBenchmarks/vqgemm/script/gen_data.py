@@ -139,3 +139,15 @@ if __name__ == "__main__":
     out_dir.mkdir(exist_ok=True)
     emit("aqlm", args.M, args.N, args.K, CB_D=8, CBN=256, idx_bytes=1, out_dir=out_dir)
     emit("vptq", args.M, args.N, args.K, CB_D=16, CBN=4096, idx_bytes=2, out_dir=out_dir)
+    # Non-power-of-two demonstration. On VLEN=512, VLMAX(e16,m2)=64, so the
+    # decoded-row vl must be <= 64: use N=48 with groups=N/CB_D even.
+    # vptq12 = VPTQ v=12 (24-B fp16 blocks, non-power-of-two).
+    emit("vptq12", args.M, 48, args.K, CB_D=12, CBN=4096, idx_bytes=2, out_dir=out_dir)
+    # Power-of-two control at the SAME N=48: a passing baseline here proves the
+    # tree is correct at N<=VLMAX, isolating any vptq12 failure to the
+    # non-power-of-two datapath.
+    emit("aqlm48", args.M, 48, args.K, CB_D=8, CBN=256, idx_bytes=1, out_dir=out_dir)
+    # ei16 power-of-two control at N=64 (=VLMAX): same u16/ei16 path as vptq12
+    # but a power-of-two block length -> validates the ei16 datapath independently
+    # of the non-pow2 branch (VPTQ v16).
+    emit("vptq64", args.M, 64, args.K, CB_D=16, CBN=4096, idx_bytes=2, out_dir=out_dir)

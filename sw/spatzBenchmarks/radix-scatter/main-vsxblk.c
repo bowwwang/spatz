@@ -62,6 +62,8 @@ int main() {
   unsigned int timer = 0;
 
   if (cid == 0) {
+    scatter_vsxblk(rs_dst, rs_src, rs_slot, rs_l.NREC);
+    asm volatile("fence" ::: "memory");
     // Start timer
     start_kernel();
     timer = benchmark_get_cycle();

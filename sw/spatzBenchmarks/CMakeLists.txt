@@ -334,6 +334,11 @@ endmacro()
 # dst); n8192 is the quick development config, n65536 the paper config.
 add_radix(vsxblk n8192)
 add_radix(vsxblk n65536)
+# user-authored vsxblk arm: same header + same interface as vsxblk, own
+# kernel (radix-scatter/kernel/radix-vsxblk-mine.c) and main (verify ON),
+# for a like-for-like comparison against the reference vsxblk kernel above.
+add_radix(vsxblk-mine n8192)
+add_radix(vsxblk-mine n65536)
 add_radix(vsuxei n8192)
 add_radix(vsuxei n65536)
 # baseline-strength control: e64 grain (2 full-width element transactions
@@ -341,6 +346,33 @@ add_radix(vsuxei n65536)
 # ei64 indexed ops are reserved on RV32), offsets stay the vwmulu u32
 add_radix(vsoxe64 n8192)
 add_radix(vsoxe64 n65536)
+
+# blktest: directed correctness test for NON-power-of-two indexed block load
+# (byte-offset index mode). One main (blktest/main.c) + kernel; config from the
+# generated DATAHEADER (blktest/script/gen_data.py L NBLK NROWS -> data/data_L<L>.h;
+# tight table, exact NBLK*L integer check kept). Verifies the new mechanism and
+# guards the power-of-two path as the identity.
+macro(add_blktest cfg)
+  set(target_name blktest-${cfg})
+  add_snitch_test(${target_name} blktest/main.c)
+  target_link_libraries(test-${SNITCH_TEST_PREFIX}${target_name} benchmark ${SNITCH_RUNTIME})
+  target_compile_definitions(test-${SNITCH_TEST_PREFIX}${target_name} PUBLIC DATAHEADER="data/data_${cfg}.h" PRINT_RESULT USE_CACHE=${USE_CACHE} PRINT_UART=${PRINT_UART})
+endmacro()
+# Data headers: blktest/script/gen_data.py <L> <NBLK> <NROWS> > blktest/data/data_L<L>.h
+# L8 = power-of-two identity control; L6/L12 = non-power-of-two (8B-aligned block
+# bytes at e32); regenerate before building.
+add_blktest(L8)
+add_blktest(L6)
+add_blktest(L12)
+# Diagnostic: power-of-two block-NUMBER mode (byteoff=0) at e32 m8, vl>128, to
+# isolate whether a vl>128 cap is pre-existing or byte-offset-path specific.
+macro(add_blktest_pow2 cfg)
+  set(target_name blktest-pow2-${cfg})
+  add_snitch_test(${target_name} blktest/main.c)
+  target_link_libraries(test-${SNITCH_TEST_PREFIX}${target_name} benchmark ${SNITCH_RUNTIME})
+  target_compile_definitions(test-${SNITCH_TEST_PREFIX}${target_name} PUBLIC DATAHEADER="data/data_${cfg}.h" BLK_POW2 PRINT_RESULT USE_CACHE=${USE_CACHE} PRINT_UART=${PRINT_UART})
+endmacro()
+add_blktest_pow2(L8n24)
 
 # pr-gather: PageRank pull, D=1 x e64 (index-semantics regime point).
 # sp-fmatmul layout: one main per arm (main-vlxblk.c / main-vluxei.c),
@@ -406,6 +438,14 @@ add_vqgemm(vlxblk aqlm)
 add_vqgemm(rvv aqlm)
 add_vqgemm(vlxblk vptq)
 add_vqgemm(rvv vptq)
+# Non-power-of-two demonstration (VPTQ v=12, 24-B blocks; N=48 to fit VLMAX=64
+# at VLEN=512) plus a power-of-two control at the same N=48.
+add_vqgemm(vlxblk vptq12)
+add_vqgemm(rvv vptq12)
+add_vqgemm(vlxblk aqlm48)
+add_vqgemm(rvv aqlm48)
+add_vqgemm(vlxblk vptq64)
+add_vqgemm(rvv vptq64)
 
 # nbforce: GROMACS cluster-pair force, ADH-sized domain (paper config).
 # sp-fmatmul layout: one main per arm (main-vlxblk.c / main-rvv.c), kernel
