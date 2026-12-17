@@ -183,14 +183,8 @@ void spmm_ventaglio(float *res, const float *a, const float *w,
       asm volatile("vse32.v v16, (%0)" ::"r"(res__) : "memory");
       res__ += P;
       asm volatile("vse32.v v18, (%0)" ::"r"(res__) : "memory");
-
-      // Scalar load barrier: force vse32.v v18's bank gather + TCDM drain to
-      // retire before the next iter's vventclr starts clearing the bank.
-      // Without this, vventclr races with the in-flight gather and the gather
-      // reads back already-cleared (zero) cells (manifests as row m+1
-      // all-zero).
-      volatile uint32_t _vse_drain = *((volatile uint32_t *)res__);
-      (void)_vse_drain;
+      // No drain barrier needed: the next iter's vventclr is held at issue
+      // until both stores have retired.
     }
 
     p += gvl;
